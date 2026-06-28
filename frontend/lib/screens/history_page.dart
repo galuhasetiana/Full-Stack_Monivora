@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
 import '../models/transaction.dart';
+import '../widgets/transaction_card.dart';
 import 'edit_transaction_page.dart';
 import 'dashboard_page.dart';
 import 'add_transaction_page.dart';
@@ -199,13 +200,8 @@ class _HistoryPageState extends State<HistoryPage> {
     ).format(amount);
   }
 
-  String formatDate(String dateString) {
-    try {
-      final date = DateTime.parse(dateString);
-      return DateFormat('dd MMM yyyy', 'id_ID').format(date);
-    } catch (e) {
-      return dateString;
-    }
+  String formatDate(DateTime dateTime) {
+    return DateFormat('dd MMM yyyy', 'id_ID').format(dateTime);
   }
 
   void _showError(String message) {
@@ -234,6 +230,8 @@ class _HistoryPageState extends State<HistoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final groupedTransactions = _groupedTransactions();
+
     return Scaffold(
       backgroundColor: warnaBg,
       appBar: AppBar(
@@ -284,25 +282,24 @@ class _HistoryPageState extends State<HistoryPage> {
           // Filter Chips
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const Text(
                   "Filter:",
                   style: TextStyle(color: Colors.white70, fontSize: 14),
                 ),
-                const SizedBox(width: 12),
-                ...filterOptions.map((filter) => Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(filter),
-                    selected: selectedFilter == filter,
-                    selectedColor: warnaEmas,
-                    backgroundColor: warnaKartu,
-                    labelStyle: TextStyle(
-                      color: selectedFilter == filter ? Colors.white : Colors.white70,
-                    ),
-                    onSelected: (_) => _changeFilter(filter),
+                ...filterOptions.map((filter) => FilterChip(
+                  label: Text(filter),
+                  selected: selectedFilter == filter,
+                  selectedColor: warnaEmas,
+                  backgroundColor: warnaKartu,
+                  labelStyle: TextStyle(
+                    color: selectedFilter == filter ? Colors.white : Colors.white70,
                   ),
+                  onSelected: (_) => _changeFilter(filter),
                 )),
               ],
             ),
@@ -310,56 +307,58 @@ class _HistoryPageState extends State<HistoryPage> {
           
           const SizedBox(height: 16),
           
-          // Statistik ringkasan
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: warnaKartu,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+          // Aktivitas Bulan Ini
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildStatItem(
-                  "Total Transaksi",
-                  filteredTransactions.length.toString(),
-                  Icons.receipt_long,
-                ),
-                Container(
-                  height: 40,
-                  width: 1,
-                  color: Colors.white24,
-                ),
-                _buildStatItem(
-                  "Total Pemasukan",
-                  formatRupiah(
-                    filteredTransactions
-                        .where((t) => t.type == 'income')
-                        .fold(0.0, (sum, t) => sum + t.amount),
+                const Text(
+                  'Aktivitas Bulan Ini',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
                   ),
-                  Icons.arrow_downward,
-                  isIncome: true,
                 ),
+                const SizedBox(height: 12),
                 Container(
-                  height: 40,
-                  width: 1,
-                  color: Colors.white24,
-                ),
-                _buildStatItem(
-                  "Total Pengeluaran",
-                  formatRupiah(
-                    filteredTransactions
-                        .where((t) => t.type == 'expense')
-                        .fold(0.0, (sum, t) => sum + t.amount),
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF141C35),
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                  Icons.arrow_upward,
-                  isExpense: true,
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        height: 210,
+                        child: CustomPaint(
+                          painter: AktivitasChartPainter(),
+                          child: Container(),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          _buildChartLegend(
+                            color: const Color(0xFFB87A3A),
+                            label: 'Pemasukan',
+                          ),
+                          const SizedBox(width: 12),
+                          _buildChartLegend(
+                            color: const Color(0xFFF97316),
+                            label: 'Pengeluaran',
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          
           const SizedBox(height: 16),
           
           // List Transaksi
@@ -398,10 +397,34 @@ class _HistoryPageState extends State<HistoryPage> {
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        itemCount: filteredTransactions.length,
+                        itemCount: groupedTransactions.length,
                         itemBuilder: (context, index) {
-                          final trx = filteredTransactions[index];
-                          return _buildTransactionCard(trx);
+                          final group = groupedTransactions[index];
+                          final groupDate = group.key;
+                          final transactions = group.value;
+
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 24),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _formatGroupHeader(groupDate),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                ...transactions.map((trx) => TransactionCard(
+                                      transaction: trx,
+                                      onEdit: () => _editTransaction(trx),
+                                      onDelete: () => _deleteTransaction(trx),
+                                    )),
+                              ],
+                            ),
+                          );
                         },
                       ),
           ),
@@ -458,174 +481,122 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
-  Widget _buildStatItem(String label, String value, IconData icon, {
-    bool isIncome = false,
-    bool isExpense = false,
+  Widget _buildChartLegend({
+    required Color color,
+    required String label,
   }) {
-    Color valueColor = Colors.white;
-    if (isIncome) valueColor = const Color(0xFF4ADE80);
-    if (isExpense) valueColor = const Color(0xFFF97316);
-    
-    return Column(
+    return Row(
       children: [
-        Icon(icon, color: valueColor, size: 20),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            color: valueColor,
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(2),
           ),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(width: 8),
         Text(
           label,
-          style: const TextStyle(color: Colors.white54, fontSize: 10),
+          style: const TextStyle(color: Colors.white70, fontSize: 12),
         ),
       ],
     );
   }
 
-  Widget _buildTransactionCard(Transaction trx) {
-    final isExpense = trx.type == 'expense';
-    final amountColor = isExpense ? const Color(0xFFF97316) : const Color(0xFF4ADE80);
-    final iconData = isExpense ? Icons.arrow_upward : Icons.arrow_downward;
-    final prefix = isExpense ? "- " : "+ ";
-    
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: warnaKartu,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          // Icon kategori
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: isExpense ? Colors.redAccent.withOpacity(0.1) : Colors.green.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              _getCategoryIcon(trx.category),
-              color: isExpense ? Colors.redAccent : Colors.green,
-              size: 28,
-            ),
-          ),
-          const SizedBox(width: 16),
-          
-          // Informasi transaksi
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  trx.title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: warnaEmas.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        trx.category,
-                        style: TextStyle(
-                          color: warnaEmas,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      formatDate(trx.date),
-                      style: const TextStyle(color: Colors.white38, fontSize: 10),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          
-          // Nominal
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                "$prefix${formatRupiah(trx.amount)}",
-                style: TextStyle(
-                  color: amountColor,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              // Tombol Edit & Hapus
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    onPressed: () => _editTransaction(trx),
-                    icon: const Icon(Icons.edit, size: 18, color: Colors.white54),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                  const SizedBox(width: 12),
-                  IconButton(
-                    onPressed: () => _deleteTransaction(trx),
-                    icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+  List<MapEntry<DateTime, List<Transaction>>> _groupedTransactions() {
+    final grouped = <DateTime, List<Transaction>>{};
+
+    for (final trx in filteredTransactions) {
+      final dateKey = DateTime(trx.date.year, trx.date.month, trx.date.day);
+      grouped.putIfAbsent(dateKey, () => []).add(trx);
+    }
+
+    final entries = grouped.entries.toList()
+      ..sort((a, b) => b.key.compareTo(a.key));
+    return entries;
   }
 
-  IconData _getCategoryIcon(String category) {
-    switch (category.toLowerCase()) {
-      case 'makanan':
-        return Icons.fastfood;
-      case 'transportasi':
-        return Icons.directions_car;
-      case 'belanja':
-        return Icons.shopping_bag;
-      case 'hiburan':
-        return Icons.movie;
-      case 'kesehatan':
-        return Icons.health_and_safety;
-      case 'pendidikan':
-        return Icons.school;
-      case 'tagihan':
-        return Icons.receipt;
-      case 'gaji':
-        return Icons.account_balance_wallet;
-      case 'bonus':
-        return Icons.card_giftcard;
-      case 'transfer':
-        return Icons.swap_horiz;
-      case 'perawatan':
-        return Icons.face;
-      default:
-        return Icons.receipt_long;
-    }
+  String _formatGroupHeader(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final groupDate = DateTime(date.year, date.month, date.day);
+    final difference = today.difference(groupDate).inDays;
+
+    if (difference == 0) return 'Hari Ini';
+    if (difference == 1) return 'Kemarin';
+    return DateFormat('dd MMMM, yyyy', 'id_ID').format(date);
   }
+
+}
+
+class AktivitasChartPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final backgroundPaint = Paint()..color = const Color(0xFF141C35);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(20)),
+      backgroundPaint,
+    );
+
+    final gridPaint = Paint()
+      ..color = Colors.white12
+      ..strokeWidth = 1;
+
+    final horizontalStep = size.height / 4;
+    for (int i = 0; i <= 4; i++) {
+      final y = i * horizontalStep;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    final pointsIncome = [60.0, 110.0, 90.0, 135.0, 120.0, 165.0, 150.0];
+    final pointsExpense = [45.0, 85.0, 95.0, 115.0, 95.0, 130.0, 110.0];
+    final maxValue = 180.0;
+
+    final lineIncomePaint = Paint()
+      ..color = const Color(0xFFB87A3A)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+
+    final lineExpensePaint = Paint()
+      ..color = const Color(0xFFF97316)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+
+    final dotIncomePaint = Paint()..color = const Color(0xFFB87A3A);
+    final dotExpensePaint = Paint()..color = const Color(0xFFF97316);
+
+    final chartPadding = 12.0;
+    final usableWidth = size.width - chartPadding * 2;
+    final usableHeight = size.height - chartPadding * 2;
+    final stepX = usableWidth / (pointsIncome.length - 1);
+
+    final incomePath = Path();
+    final expensePath = Path();
+
+    for (var i = 0; i < pointsIncome.length; i++) {
+      final x = chartPadding + stepX * i;
+      final yIncome = chartPadding + usableHeight * (1 - pointsIncome[i] / maxValue);
+      final yExpense = chartPadding + usableHeight * (1 - pointsExpense[i] / maxValue);
+
+      if (i == 0) {
+        incomePath.moveTo(x, yIncome);
+        expensePath.moveTo(x, yExpense);
+      } else {
+        incomePath.lineTo(x, yIncome);
+        expensePath.lineTo(x, yExpense);
+      }
+
+      canvas.drawCircle(Offset(x, yIncome), 4, dotIncomePaint);
+      canvas.drawCircle(Offset(x, yExpense), 4, dotExpensePaint);
+    }
+
+    canvas.drawPath(incomePath, lineIncomePaint);
+    canvas.drawPath(expensePath, lineExpensePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

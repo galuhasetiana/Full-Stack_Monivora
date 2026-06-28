@@ -9,9 +9,9 @@ class ForgotPasswordPage extends StatefulWidget {
 
 class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   // kode warna standar Monivora
-  var warnaBg = const Color(0xFF0A0E1A);
-  var warnaKartu = const Color(0xFF1E2130);
-  var warnaEmas = const Color(0xFFB88645);
+  var warnaBg = const Color(0xFF0D1229);
+  var warnaKartu = const Color(0xFF0D1229);
+  var warnaEmas = const Color(0xFFB87A3A);
 
   // controller buat nangkap inputan email
   TextEditingController emailCtrl = TextEditingController();

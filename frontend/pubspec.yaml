@@ -54,7 +54,7 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/Logo-Monifora.png
+    - assets/Logo_Monifora.png
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.

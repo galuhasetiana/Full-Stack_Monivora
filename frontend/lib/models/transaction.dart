@@ -23,10 +23,10 @@ class Transaction {
     return Transaction(
       id: json['id'],
       title: json['title'],
-      amount: (json['amount'] as num).toDouble(),
+      amount: double.tryParse(json['amount'].toString()) ?? 0.0,
       type: json['type'],
       category: json['category'],
-      date: DateTime.parse(json['date']),
+      date: DateTime.parse(json['date'].toString()),
       note: json['note'],
     );
   }

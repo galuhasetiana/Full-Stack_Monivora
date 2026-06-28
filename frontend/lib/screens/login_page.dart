@@ -152,41 +152,29 @@ class _LoginPageState extends State<LoginPage> {
             children: [
               const SizedBox(height: 20),
               
-              // Logo / Icon
+              // Logo - Tinggi dikurangi agar tidak ada ruang kosong berlebih
               Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: warnaEmas.withOpacity(0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.account_balance_wallet,
-                  size: 45,
-                  color: Colors.white,
+                width: 320, 
+                height: 110, 
+                child: Image.asset(
+                  'assets/Logo_Monifora.png', 
+                  fit: BoxFit.contain,
                 ),
               ),
-              const SizedBox(height: 20),
+              // SizedBox dihilangkan karena kita akan menggeser teks ke atas
               
-              Text(
-                "MONIVORA",
-                style: TextStyle(
-                  color: warnaEmas,
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 2,
+              Transform.translate(
+                offset: const Offset(0, -20), // Angka negatif (-20) akan menariknya ke atas. Ubah angka ini sesuai kebutuhanmu (-10, -30, dst).
+                child: Text(
+                  "Smart Money, Better Life",
+                  style: TextStyle(
+                    color: Colors.white54,
+                    fontSize: 12,
+                    letterSpacing: 1,
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                "Smart Money, Better Life",
-                style: TextStyle(
-                  color: Colors.white54,
-                  fontSize: 12,
-                  letterSpacing: 1,
-                ),
-              ),
-              const SizedBox(height: 60),
+              const SizedBox(height: 40), // Jarak ke form jauh lebih rapat
 
               // Form Email
               _buildInputField(

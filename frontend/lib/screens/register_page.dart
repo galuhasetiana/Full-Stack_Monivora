@@ -213,37 +213,24 @@ class _RegisterPageState extends State<RegisterPage> {
             children: [
               const SizedBox(height: 20),
               
-              // Logo / Title
+              // Logo dengan ukuran disamakan dengan halaman Login
               Container(
-                width: 70,
-                height: 70,
-                decoration: BoxDecoration(
-                  color: warnaEmas.withOpacity(0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.person_add_alt_rounded,
-                  size: 40,
-                  color: Colors.white,
+                width: 320, 
+                height: 110,
+                child: Image.asset(
+                  'assets/Logo_Monifora.png', 
+                  fit: BoxFit.contain,
                 ),
               ),
-              const SizedBox(height: 20),
-              
-              Text(
-                "BUAT AKUN",
-                style: TextStyle(
-                  color: warnaEmas,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 2,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                "Mulai kelola keuanganmu",
-                style: TextStyle(
-                  color: Colors.white54,
-                  fontSize: 12,
+              Transform.translate(
+                offset: const Offset(0, -20), // Angka negatif (-20) akan menariknya ke atas. Ubah angka ini sesuai kebutuhanmu (-10, -30, dst).
+                child: Text(
+                  "Daftar dan mulai kelola keuanganmu",
+                  style: TextStyle(
+                    color: Colors.white54,
+                    fontSize: 12,
+                    letterSpacing: 1,
+                  ),
                 ),
               ),
               const SizedBox(height: 50),

@@ -387,7 +387,6 @@ class _ProfilePageState extends State<ProfilePage> {
                 ],
               ),
             ),
-      ),
       
       // Bottom Navigation Bar
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'screens/login_page.dart';
 import 'screens/dashboard_page.dart';
 import 'services/api_service.dart';
@@ -8,10 +9,13 @@ import 'screens/forgot_password_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
+  // Initialize locale data for intl package (id_ID)
+  await initializeDateFormatting('id_ID', null);
+
   // Cek apakah user sudah login sebelumnya
   final token = await ApiService.getToken();
-  
+
   runApp(MyApp(initialRoute: token != null ? 'dashboard' : 'login'));
 }
 

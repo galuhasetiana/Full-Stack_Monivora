@@ -303,12 +303,14 @@ class _TargetHarianPageState extends State<TargetHarianPage> {
                             ],
                           ),
                           const SizedBox(height: 8),
-                          LinearProgressIndicator(
-                            value: todayPercentage / 100,
-                            backgroundColor: Colors.white24,
-                            color: warnaEmas,
-                            height: 8,
+                          ClipRRect(
                             borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: todayPercentage / 100,
+                              backgroundColor: Colors.white24,
+                              color: warnaEmas,
+                              minHeight: 8,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Text(
