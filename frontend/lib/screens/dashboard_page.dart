@@ -61,7 +61,9 @@ double totalIncome = 0;
 
 double totalExpense = 0;
 
-double dailyTarget = 0.45;
+double dailyBudget = 0;
+
+double dailyTarget = 0.0;
 
 double todayExpense = 0;
 
@@ -112,62 +114,37 @@ final dashboard = await ApiService.getDashboard();
 final allTransactions = await ApiService.getTransactions();
 
 
-// Ambil target harian
+      setState(() {
 
-final budgetResponse = await ApiService.getDailyBudget();
+        if (user != null) {
 
+          userName = user.name;
 
-setState(() {
-
-if (user != null) {
-
-userName = user.name;
-
-}
+        }
 
 
-if (dashboard['success'] == true) {
+        if (dashboard['success'] == true) {
 
-totalIncome = dashboard['data']['total_income']?.toDouble() ?? 0;
+          totalIncome = dashboard['data']['total_income']?.toDouble() ?? 0;
 
-totalExpense = dashboard['data']['total_expense']?.toDouble() ?? 0;
+          totalExpense = dashboard['data']['total_expense']?.toDouble() ?? 0;
 
-totalBalance = totalIncome - totalExpense;
+          totalBalance = totalIncome - totalExpense;
 
-}
+          dailyBudget = dashboard['data']['target_harian']?.toDouble() ?? 0;
 
+          todayExpense = dashboard['data']['pengeluaran_hari_ini']?.toDouble() ?? 0;
 
-// Update target harian
+          dailyTarget = ((dashboard['data']['persentase']?.toDouble() ?? 0) / 100).clamp(0.0, 1.0);
 
-if (budgetResponse['success'] == true) {
-
-final budgetData = budgetResponse['data'];
-
-final target = budgetData['amount']?.toDouble() ?? 0;
-
-todayExpense = budgetData['today_expense']?.toDouble() ?? 0;
-
-if (target > 0) {
-
-dailyTarget = (todayExpense / target).clamp(0.0, 1.0);
-
-} else {
-
-dailyTarget = 0.0;
-
-}
-
-}
-
-
-// Ambil 5 transaksi terbaru
+        }
 
 transactions = allTransactions.take(5).toList();
 
 
 isLoading = false;
 
-});
+}); 
 
 
 } catch (e) {
@@ -179,6 +156,9 @@ setState(() {
 isLoading = false;
 
 });
+
+
+
 
 
 if (mounted) {
@@ -825,29 +805,31 @@ fontSize: 20,
 const SizedBox(height: 24),
 
 Text(
+                  dailyBudget > 0
+                      ? "Terpakai ${formatRupiah(todayExpense)} dari Target ${formatRupiah(dailyBudget)}"
+                      : "Belum ada target harian",
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                if (dailyBudget > 0) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    "Persentase: ${(dailyTarget * 100).toInt()}%",
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ],
+            ),
+          ),
 
-"Pengeluaran hari ini: ${formatRupiah(todayExpense)}",
-
-style: const TextStyle(
-
-color: Colors.white70,
-
-fontSize: 12,
-
-),
-
-textAlign: TextAlign.center,
-
-),
-
-],
-
-),
-
-),
-
-const SizedBox(height: 30),
-
+          const SizedBox(height: 30),
 
 
 // ========== TRANSAKSI TERBARU ==========

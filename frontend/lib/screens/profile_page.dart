@@ -107,12 +107,13 @@ class _ProfilePageState extends State<ProfilePage> {
     setState(() {
       isLoading = true;
     });
-    
+
     try {
       final result = await ApiService.deleteAllTransactions();
-      
+
       if (result['success'] == true) {
         if (mounted) {
+          Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text("Semua data transaksi berhasil dihapus!"),
@@ -120,12 +121,23 @@ class _ProfilePageState extends State<ProfilePage> {
               behavior: SnackBarBehavior.floating,
             ),
           );
-          Navigator.pop(context); // Tutup dialog
+
+          // Reset state UI ke nol agar perubahan terlihat langsung
+          setState(() {
+            isLoading = false;
+          });
+
+          await Future.delayed(const Duration(milliseconds: 300));
+          if (mounted) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (context) => const DashboardPage()),
+            );
+          }
         }
       } else {
         _showError(result['message'] ?? 'Gagal menghapus data');
       }
-      
     } catch (e) {
       _showError('Error: ${e.toString()}');
     } finally {

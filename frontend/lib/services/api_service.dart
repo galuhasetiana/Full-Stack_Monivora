@@ -712,9 +712,11 @@ try {
 
 final response = await http.get(
 
-Uri.parse('$baseUrl/budgets/daily'),
+Uri.parse('$baseUrl/budget'),
 
 headers: {
+
+'Accept': 'application/json',
 
 'Content-Type': 'application/json',
 
@@ -724,8 +726,35 @@ headers: {
 
 );
 
+final body = response.body.isNotEmpty ? response.body : '';
 
-return jsonDecode(response.body);
+dynamic data;
+try {
+  data = jsonDecode(body);
+} catch (_) {
+  data = null;
+}
+
+if (response.statusCode >= 200 && response.statusCode < 300) {
+  if (data is Map<String, dynamic>) {
+    return data;
+  }
+  return {
+    'success': false,
+    'message': 'Respons tidak valid dari server',
+    'statusCode': response.statusCode,
+    'body': body,
+  };
+}
+
+return data is Map<String, dynamic>
+    ? data
+    : {
+        'success': false,
+        'message': 'HTTP ${response.statusCode}',
+        'statusCode': response.statusCode,
+        'body': body,
+      };
 
 } catch (e) {
 
@@ -749,9 +778,11 @@ try {
 
 final response = await http.post(
 
-Uri.parse('$baseUrl/budgets/daily'),
+Uri.parse('$baseUrl/budget'),
 
 headers: {
+
+'Accept': 'application/json',
 
 'Content-Type': 'application/json',
 
@@ -761,16 +792,41 @@ headers: {
 
 body: jsonEncode({
 
-'amount': amount,
-
-'period': 'daily',
+'daily_budget': amount,
 
 }),
 
 );
 
+final body = response.body.isNotEmpty ? response.body : '';
 
-return jsonDecode(response.body);
+dynamic data;
+try {
+  data = jsonDecode(body);
+} catch (_) {
+  data = null;
+}
+
+if (response.statusCode >= 200 && response.statusCode < 300) {
+  if (data is Map<String, dynamic>) {
+    return data;
+  }
+  return {
+    'success': false,
+    'message': 'Respons tidak valid dari server',
+    'statusCode': response.statusCode,
+    'body': body,
+  };
+}
+
+return data is Map<String, dynamic>
+    ? data
+    : {
+        'success': false,
+        'message': 'HTTP ${response.statusCode}',
+        'statusCode': response.statusCode,
+        'body': body,
+      };
 
 } catch (e) {
 

@@ -32,7 +32,7 @@ class TransactionController extends Controller
     }
 
     // POST /api/transactions - Tambah transaksi baru (dengan AI detection)
-    public function store(Request $request)
+public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255',
@@ -40,7 +40,6 @@ class TransactionController extends Controller
             'type' => 'required|in:income,expense',
             'date' => 'required|date',
             'note' => 'nullable|string',
-            // category sekarang TIDAK WAJIB (bisa dikosongkan, AI akan detect)
         ]);
 
         if ($validator->fails()) {
@@ -54,7 +53,8 @@ class TransactionController extends Controller
         $category = $request->category;
         $aiDetected = false;
         
-        if (empty($category)) {
+        // PERBAIKAN: Cek juga apakah nilainya 'Lainnya'
+        if (empty($category) || $category === 'Lainnya') {
             $category = $this->aiService->detectCategory($request->title, $request->type);
             $aiDetected = true;
         }
@@ -151,6 +151,17 @@ class TransactionController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Transaksi berhasil dihapus'
+        ]);
+    }
+
+    // DELETE /api/transactions/all - Hapus semua transaksi user
+    public function destroyAll(Request $request)
+    {
+        $request->user()->transactions()->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Semua transaksi berhasil dihapus'
         ]);
     }
 }

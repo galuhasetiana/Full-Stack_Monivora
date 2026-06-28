@@ -251,31 +251,40 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
   void milihKategoriManual() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) {
-        return Container(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text("Pilih Kategori Manual", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 15),
-              opsiKategori("Makanan", Icons.fastfood),
-              opsiKategori("Transportasi", Icons.directions_car),
-              opsiKategori("Belanja", Icons.shopping_bag),
-              opsiKategori("Hiburan", Icons.movie),
-              opsiKategori("Kesehatan", Icons.health_and_safety),
-              opsiKategori("Pendidikan", Icons.school),
-              opsiKategori("Tagihan", Icons.receipt),
-              opsiKategori("Gaji", Icons.account_balance_wallet),
-              opsiKategori("Bonus", Icons.card_giftcard),
-              opsiKategori("Transfer", Icons.swap_horiz),
-              opsiKategori("Perawatan", Icons.face),
-              opsiKategori("Lainnya", Icons.receipt_long),
-            ],
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.75,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text("Pilih Kategori Manual", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 15),
+                  opsiKategori("Makanan", Icons.fastfood),
+                  opsiKategori("Transportasi", Icons.directions_car),
+                  opsiKategori("Belanja", Icons.shopping_bag),
+                  opsiKategori("Hiburan", Icons.movie),
+                  opsiKategori("Kesehatan", Icons.health_and_safety),
+                  opsiKategori("Pendidikan", Icons.school),
+                  opsiKategori("Tagihan", Icons.receipt),
+                  opsiKategori("Gaji", Icons.account_balance_wallet),
+                  opsiKategori("Bonus", Icons.card_giftcard),
+                  opsiKategori("Transfer", Icons.swap_horiz),
+                  opsiKategori("Perawatan", Icons.face),
+                  opsiKategori("Lainnya", Icons.receipt_long),
+                ],
+              ),
+            ),
           ),
         );
       },

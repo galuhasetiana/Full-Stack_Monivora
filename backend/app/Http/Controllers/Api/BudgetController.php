@@ -25,28 +25,36 @@ class BudgetController extends Controller
     // POST /api/budget - Set atau update budget harian
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'daily_budget' => 'required|numeric|min:0',
-        ]);
+        try {
+            $validator = Validator::make($request->all(), [
+                'daily_budget' => 'required|numeric|min:0',
+            ]);
 
-        if ($validator->fails()) {
+            if ($validator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'errors' => $validator->errors()
+                ], 422);
+            }
+
+            $user = $request->user();
+            $user->daily_budget = $request->daily_budget;
+            $user->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Budget harian berhasil disimpan',
+                'data' => [
+                    'daily_budget' => $user->daily_budget
+                ]
+            ], 200);
+        } catch (\Throwable $th) {
             return response()->json([
                 'success' => false,
-                'errors' => $validator->errors()
-            ], 422);
+                'message' => 'Terjadi kesalahan saat menyimpan budget harian',
+                'error' => $th->getMessage(),
+            ], 500);
         }
-
-        $user = $request->user();
-        $user->daily_budget = $request->daily_budget;
-        $user->save();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Budget harian berhasil disimpan',
-            'data' => [
-                'daily_budget' => $user->daily_budget
-            ]
-        ]);
     }
 
     // DELETE /api/budget - Hapus budget
