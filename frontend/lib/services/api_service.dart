@@ -14,1102 +14,855 @@ import '../models/user.dart';
 
 import '../models/transaction.dart';
 
-
-
 class ApiService {
+  // ============ KONFIGURASI ============
 
-// ============ KONFIGURASI ============
+  // Ganti dengan IP komputer backend Anda
 
-// Ganti dengan IP komputer backend Anda
+  // Untuk emulator Android gunakan 10.0.2.2
 
-// Untuk emulator Android gunakan 10.0.2.2
+  // Untuk emulator iOS gunakan localhost
 
-// Untuk emulator iOS gunakan localhost
+  // Untuk HP fisik gunakan IP komputer di jaringan yang sama
 
-// Untuk HP fisik gunakan IP komputer di jaringan yang sama
+  static const String baseUrl =
+      'http://127.0.0.1:8000/api'; // Untuk emulator Android
 
-static const String baseUrl = 'http://127.0.0.1:8000/api'; // Untuk emulator Android
+  // static const String baseUrl = 'http://localhost:8000/api'; // Untuk emulator iOS
 
-// static const String baseUrl = 'http://localhost:8000/api'; // Untuk emulator iOS
+  // static const String baseUrl = 'http://192.168.1.100:8000/api'; // Untuk HP fisik (ganti dengan IP komputer)
 
-// static const String baseUrl = 'http://192.168.1.100:8000/api'; // Untuk HP fisik (ganti dengan IP komputer)
+  static const storage = FlutterSecureStorage();
 
+  // ============ AUTHENTICATION ============
 
-static const storage = FlutterSecureStorage();
+  /// Login user
 
+  static Future<Map<String, dynamic>> login(
+    String email,
+    String password,
+  ) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/login'),
 
+        headers: {'Content-Type': 'application/json'},
 
-// ============ AUTHENTICATION ============
+        body: jsonEncode({'email': email, 'password': password}),
+      );
 
+      final data = jsonDecode(response.body);
 
-/// Login user
+      if (data['success'] == true) {
+        // Simpan token dan data user
 
-static Future<Map<String, dynamic>> login(String email, String password) async {
+        await storage.write(key: 'token', value: data['data']['token']);
 
-try {
+        await storage.write(
+          key: 'user',
+          value: jsonEncode(data['data']['user']),
+        );
+      }
 
-final response = await http.post(
-
-Uri.parse('$baseUrl/login'),
-
-headers: {'Content-Type': 'application/json'},
-
-body: jsonEncode({
-
-'email': email,
-
-'password': password,
-
-}),
-
-);
-
-
-final data = jsonDecode(response.body);
-
-
-if (data['success'] == true) {
-
-// Simpan token dan data user
-
-await storage.write(key: 'token', value: data['data']['token']);
-
-await storage.write(key: 'user', value: jsonEncode(data['data']['user']));
-
-}
-
-
-return data;
-
-} catch (e) {
-
-return {'success': false, 'message': 'Error: ${e.toString()}'};
-
-}
-
-}
-
-
-/// Register user baru
-
-static Future<Map<String, dynamic>> register({
-
-required String name,
-
-required String email,
-
-required String password,
-
-required String passwordConfirmation,
-
-}) async {
-
-try {
-
-final response = await http.post(
-
-Uri.parse('$baseUrl/register'),
-
-headers: {'Content-Type': 'application/json'},
-
-body: jsonEncode({
-
-'name': name,
-
-'email': email,
-
-'password': password,
-
-'password_confirmation': passwordConfirmation,
-
-}),
-
-);
-
-
-return jsonDecode(response.body);
-
-} catch (e) {
-
-return {'success': false, 'message': 'Error: ${e.toString()}'};
-
-}
-
-}
-
-
-/// Logout user
-
-static Future<void> logout() async {
-
-final token = await getToken();
-
-if (token != null) {
-
-try {
-
-await http.post(
-
-Uri.parse('$baseUrl/logout'),
-
-headers: {
-
-'Content-Type': 'application/json',
-
-'Authorization': 'Bearer $token',
-
-},
-
-);
-
-} catch (e) {
-
-print('Logout error: $e');
-
-}
-
-}
-
-await storage.deleteAll();
-
-}
-
-
-/// Mendapatkan token yang tersimpan
-
-static Future<String?> getToken() async {
-
-return await storage.read(key: 'token');
-
-}
-
-
-/// Mendapatkan data user yang login
-
-static Future<User?> getUser() async {
-
-final token = await getToken();
-
-if (token == null) return null;
-
-
-try {
-
-final response = await http.get(
-
-Uri.parse('$baseUrl/user'),
-
-headers: {
-
-'Content-Type': 'application/json',
-
-'Authorization': 'Bearer $token',
-
-},
-
-);
-
-
-final data = jsonDecode(response.body);
-
-
-if (data['success'] == true) {
-
-return User.fromJson(data['data']);
-
-}
-
-return null;
-
-} catch (e) {
-
-print('Get user error: $e');
-
-return null;
-
-}
-
-}
-
-
-/// Update profil user
-
-static Future<Map<String, dynamic>> updateProfile({
-
-String? name,
-
-String? email,
-
-String? password,
-
-}) async {
-
-final token = await getToken();
-
-if (token == null) return {'success': false, 'message': 'Token tidak ditemukan'};
-
-
-final body = <String, dynamic>{};
-
-if (name != null) body['name'] = name;
-
-if (email != null) body['email'] = email;
-
-if (password != null) body['password'] = password;
-
-
-try {
-
-final response = await http.put(
-
-Uri.parse('$baseUrl/user'),
-
-headers: {
-
-'Content-Type': 'application/json',
-
-'Authorization': 'Bearer $token',
-
-},
-
-body: jsonEncode(body),
-
-);
-
-
-final data = jsonDecode(response.body);
-
-
-if (data['success'] == true && data['data']['user'] != null) {
-
-await storage.write(key: 'user', value: jsonEncode(data['data']['user']));
-
-}
-
-
-return data;
-
-} catch (e) {
-
-return {'success': false, 'message': 'Error: ${e.toString()}'};
-
-}
-
-}
-
-
-
-// ============ DASHBOARD ============
-
-
-/// Mendapatkan data dashboard (saldo, pemasukan, pengeluaran, grafik)
-
-static Future<Map<String, dynamic>> getDashboard() async {
-
-final token = await getToken();
-
-if (token == null) return {'success': false, 'message': 'Token tidak ditemukan'};
-
-
-try {
-
-final response = await http.get(
-
-Uri.parse('$baseUrl/dashboard'),
-
-headers: {
-
-'Content-Type': 'application/json',
-
-'Authorization': 'Bearer $token',
-
-},
-
-);
-
-
-return jsonDecode(response.body);
-
-} catch (e) {
-
-return {'success': false, 'message': 'Error: ${e.toString()}'};
-
-}
-
-}
-
-
-
-// ============ TRANSAKSI CRUD ============
-
-
-/// Mendapatkan semua transaksi user
-
-static Future<List<Transaction>> getTransactions() async {
-
-final token = await getToken();
-
-if (token == null) return [];
-
-
-try {
-
-final response = await http.get(
-
-Uri.parse('$baseUrl/transactions'),
-
-headers: {
-
-'Content-Type': 'application/json',
-
-'Accept': 'application/json',
-
-'Authorization': 'Bearer $token',
-
-},
-
-);
-
-
-print('Fetch transactions status: ${response.statusCode}');
-
-print('Fetch transactions body: ${response.body}');
-
-
-final data = jsonDecode(response.body);
-
-
-if (data['success'] == true) {
-
-dynamic rawList = data['data'];
-
-if (rawList is Map && rawList.containsKey('data')) {
-
-rawList = rawList['data'];
-
-}
-
-
-if (rawList is List) {
-
-try {
-
-return rawList.map((json) => Transaction.fromJson(json)).toList();
-
-} catch (e) {
-
-print('Parsing Error: $e');
-
-return [];
-
-}
-
-}
-
-}
-
-
-return [];
-
-} catch (e) {
-
-print('Get transactions error: $e');
-
-return [];
-
-}
-
-}
-
-
-/// Mendapatkan detail transaksi berdasarkan ID
-
-static Future<Transaction?> getTransactionById(int id) async {
-
-final token = await getToken();
-
-if (token == null) return null;
-
-
-try {
-
-final response = await http.get(
-
-Uri.parse('$baseUrl/transactions/$id'),
-
-headers: {
-
-'Content-Type': 'application/json',
-
-'Authorization': 'Bearer $token',
-
-},
-
-);
-
-
-final data = jsonDecode(response.body);
-
-
-if (data['success'] == true) {
-
-return Transaction.fromJson(data['data']);
-
-}
-
-
-return null;
-
-} catch (e) {
-
-print('Get transaction by id error: $e');
-
-return null;
-
-}
-
-}
-
-
-/// Menambah transaksi baru (dengan AI auto-category)
-
-static Future<Map<String, dynamic>> addTransaction({
-
-required String title,
-
-required double amount,
-
-required String type, // 'income' atau 'expense'
-
-required DateTime date,
-
-String? category,
-
-String? note,
-
-}) async {
-
-final token = await getToken();
-
-if (token == null) return {'success': false, 'message': 'Token tidak ditemukan'};
-
-
-final body = {
-
-'title': title,
-
-'amount': amount,
-
-'type': type,
-
-// send date as YYYY-MM-DD to match Laravel expectations
-
-'date': date.toIso8601String().split('T')[0],
-
-if (category != null) 'category': category,
-
-if (note != null) 'note': note,
-
-};
-
-
-try {
-
-final response = await http.post(
-
-Uri.parse('$baseUrl/transactions'),
-
-headers: {
-
-'Content-Type': 'application/json',
-
-'Accept': 'application/json',
-
-'Authorization': 'Bearer $token',
-
-},
-
-body: jsonEncode(body),
-
-);
-
-// Debug output to inspect Laravel validation / error pages
-
-print('Status: ${response.statusCode}');
-
-print('Body: ${response.body}');
-
-
-return jsonDecode(response.body);
-
-} catch (e) {
-
-return {'success': false, 'message': 'Error: ${e.toString()}'};
-
-}
-
-}
-
-
-/// Update transaksi
-
-static Future<Map<String, dynamic>> updateTransaction({
-
-required int id,
-
-String? title,
-
-double? amount,
-
-String? type,
-
-String? category,
-
-DateTime? date,
-
-String? note,
-
-}) async {
-
-final token = await getToken();
-
-if (token == null) return {'success': false, 'message': 'Token tidak ditemukan'};
-
-
-final body = <String, dynamic>{};
-
-if (title != null) body['title'] = title;
-
-if (amount != null) body['amount'] = amount;
-
-if (type != null) body['type'] = type;
-
-if (category != null) body['category'] = category;
-
-if (date != null) body['date'] = DateFormat('yyyy-MM-dd').format(date);
-
-if (note != null) body['note'] = note;
-
-
-try {
-
-final response = await http.put(
-
-Uri.parse('$baseUrl/transactions/$id'),
-
-headers: {
-
-'Content-Type': 'application/json',
-
-'Authorization': 'Bearer $token',
-
-},
-
-body: jsonEncode(body),
-
-);
-
-
-return jsonDecode(response.body);
-
-} catch (e) {
-
-return {'success': false, 'message': 'Error: ${e.toString()}'};
-
-}
-
-}
-
-
-/// Hapus transaksi
-
-static Future<Map<String, dynamic>> deleteTransaction(int id) async {
-
-final token = await getToken();
-
-if (token == null) return {'success': false, 'message': 'Token tidak ditemukan'};
-
-
-try {
-
-final response = await http.delete(
-
-Uri.parse('$baseUrl/transactions/$id'),
-
-headers: {
-
-'Content-Type': 'application/json',
-
-'Authorization': 'Bearer $token',
-
-},
-
-);
-
-
-return jsonDecode(response.body);
-
-} catch (e) {
-
-return {'success': false, 'message': 'Error: ${e.toString()}'};
-
-}
-
-}
-
-
-/// Hapus semua transaksi user
-
-static Future<Map<String, dynamic>> deleteAllTransactions() async {
-
-final token = await getToken();
-
-if (token == null) return {'success': false, 'message': 'Token tidak ditemukan'};
-
-
-try {
-
-final response = await http.delete(
-
-Uri.parse('$baseUrl/transactions/all'),
-
-headers: {
-
-'Content-Type': 'application/json',
-
-'Authorization': 'Bearer $token',
-
-},
-
-);
-
-
-return jsonDecode(response.body);
-
-} catch (e) {
-
-return {'success': false, 'message': 'Error: ${e.toString()}'};
-
-}
-
-}
-
-
-
-// ============ BUDGET / TARGET ============
-
-
-/// Mendapatkan target harian (daily budget)
-
-static Future<Map<String, dynamic>> getDailyBudget() async {
-
-final token = await getToken();
-
-if (token == null) return {'success': false, 'message': 'Token tidak ditemukan'};
-
-
-try {
-
-final response = await http.get(
-
-Uri.parse('$baseUrl/budget'),
-
-headers: {
-
-'Accept': 'application/json',
-
-'Content-Type': 'application/json',
-
-'Authorization': 'Bearer $token',
-
-},
-
-);
-
-final body = response.body.isNotEmpty ? response.body : '';
-
-dynamic data;
-try {
-  data = jsonDecode(body);
-} catch (_) {
-  data = null;
-}
-
-if (response.statusCode >= 200 && response.statusCode < 300) {
-  if (data is Map<String, dynamic>) {
-    return data;
+      return data;
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
   }
-  return {
-    'success': false,
-    'message': 'Respons tidak valid dari server',
-    'statusCode': response.statusCode,
-    'body': body,
-  };
-}
 
-return data is Map<String, dynamic>
-    ? data
-    : {
-        'success': false,
-        'message': 'HTTP ${response.statusCode}',
-        'statusCode': response.statusCode,
-        'body': body,
-      };
+  /// Register user baru
 
-} catch (e) {
+  static Future<Map<String, dynamic>> register({
+    required String name,
 
-return {'success': false, 'message': 'Error: ${e.toString()}'};
+    required String email,
 
-}
+    required String password,
 
-}
+    required String passwordConfirmation,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/register'),
 
+        headers: {'Content-Type': 'application/json'},
 
-/// Menyimpan target harian
+        body: jsonEncode({
+          'name': name,
 
-static Future<Map<String, dynamic>> setDailyBudget(int amount) async {
+          'email': email,
 
-final token = await getToken();
+          'password': password,
 
-if (token == null) return {'success': false, 'message': 'Token tidak ditemukan'};
+          'password_confirmation': passwordConfirmation,
+        }),
+      );
 
-
-try {
-
-final response = await http.post(
-
-Uri.parse('$baseUrl/budget'),
-
-headers: {
-
-'Accept': 'application/json',
-
-'Content-Type': 'application/json',
-
-'Authorization': 'Bearer $token',
-
-},
-
-body: jsonEncode({
-
-'daily_budget': amount,
-
-}),
-
-);
-
-final body = response.body.isNotEmpty ? response.body : '';
-
-dynamic data;
-try {
-  data = jsonDecode(body);
-} catch (_) {
-  data = null;
-}
-
-if (response.statusCode >= 200 && response.statusCode < 300) {
-  if (data is Map<String, dynamic>) {
-    return data;
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
   }
-  return {
-    'success': false,
-    'message': 'Respons tidak valid dari server',
-    'statusCode': response.statusCode,
-    'body': body,
-  };
-}
 
-return data is Map<String, dynamic>
-    ? data
-    : {
-        'success': false,
-        'message': 'HTTP ${response.statusCode}',
-        'statusCode': response.statusCode,
-        'body': body,
-      };
+  /// Logout user
 
-} catch (e) {
+  static Future<void> logout() async {
+    final token = await getToken();
 
-return {'success': false, 'message': 'Error: ${e.toString()}'};
+    if (token != null) {
+      try {
+        await http.post(
+          Uri.parse('$baseUrl/logout'),
 
-}
+          headers: {
+            'Content-Type': 'application/json',
 
-}
+            'Authorization': 'Bearer $token',
+          },
+        );
+      } catch (e) {
+        print('Logout error: $e');
+      }
+    }
 
+    await storage.deleteAll();
+  }
 
-/// Mendapatkan semua budget
+  /// Mendapatkan token yang tersimpan
 
-static Future<Map<String, dynamic>> getBudgets() async {
+  static Future<String?> getToken() async {
+    return await storage.read(key: 'token');
+  }
 
-final token = await getToken();
+  /// Mendapatkan data user yang login
 
-if (token == null) return {'success': false, 'message': 'Token tidak ditemukan'};
+  static Future<User?> getUser() async {
+    final token = await getToken();
 
+    if (token == null) return null;
 
-try {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/user'),
 
-final response = await http.get(
+        headers: {
+          'Content-Type': 'application/json',
 
-Uri.parse('$baseUrl/budgets'),
+          'Authorization': 'Bearer $token',
+        },
+      );
 
-headers: {
+      final data = jsonDecode(response.body);
 
-'Content-Type': 'application/json',
+      if (data['success'] == true) {
+        return User.fromJson(data['data']);
+      }
 
-'Authorization': 'Bearer $token',
+      return null;
+    } catch (e) {
+      print('Get user error: $e');
 
-},
+      return null;
+    }
+  }
 
-);
+  /// Update profil user
 
+  static Future<Map<String, dynamic>> updateProfile({
+    String? name,
 
-return jsonDecode(response.body);
+    String? email,
 
-} catch (e) {
+    String? password,
+  }) async {
+    final token = await getToken();
 
-return {'success': false, 'message': 'Error: ${e.toString()}'};
+    if (token == null)
+      return {'success': false, 'message': 'Token tidak ditemukan'};
 
-}
+    final body = <String, dynamic>{};
 
-}
+    if (name != null) body['name'] = name;
 
+    if (email != null) body['email'] = email;
 
+    if (password != null) body['password'] = password;
 
-// ============ AI DETECTION ============
+    try {
+      final response = await http.put(
+        Uri.parse('$baseUrl/user'),
 
+        headers: {
+          'Content-Type': 'application/json',
 
-/// Mendeteksi kategori dari judul transaksi (AI)
+          'Authorization': 'Bearer $token',
+        },
 
-static Future<Map<String, dynamic>> detectCategory(String title, String type) async {
+        body: jsonEncode(body),
+      );
 
-final token = await getToken();
+      final data = jsonDecode(response.body);
 
-if (token == null) return {'success': false, 'message': 'Token tidak ditemukan'};
+      if (data['success'] == true && data['data']['user'] != null) {
+        await storage.write(
+          key: 'user',
+          value: jsonEncode(data['data']['user']),
+        );
+      }
 
+      return data;
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
+  }
 
-try {
+  // ============ DASHBOARD ============
 
-final response = await http.post(
+  /// Mendapatkan data dashboard (saldo, pemasukan, pengeluaran, grafik)
 
-Uri.parse('$baseUrl/ai/detect'),
+  static Future<Map<String, dynamic>> getDashboard() async {
+    final token = await getToken();
 
-headers: {
+    if (token == null)
+      return {'success': false, 'message': 'Token tidak ditemukan'};
 
-'Content-Type': 'application/json',
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/dashboard'),
 
-'Authorization': 'Bearer $token',
+        headers: {
+          'Content-Type': 'application/json',
 
-},
+          'Authorization': 'Bearer $token',
+        },
+      );
 
-body: jsonEncode({
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
+  }
 
-'title': title,
+  // ============ TRANSAKSI CRUD ============
 
-'type': type,
+  /// Mendapatkan semua transaksi user
 
-}),
+  static Future<List<Transaction>> getTransactions() async {
+    final token = await getToken();
 
-);
+    if (token == null) return [];
 
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/transactions'),
 
-return jsonDecode(response.body);
+        headers: {
+          'Content-Type': 'application/json',
 
-} catch (e) {
+          'Accept': 'application/json',
 
-return {'success': false, 'message': 'Error: ${e.toString()}'};
+          'Authorization': 'Bearer $token',
+        },
+      );
 
-}
+      print('Fetch transactions status: ${response.statusCode}');
 
-}
+      print('Fetch transactions body: ${response.body}');
 
+      final data = jsonDecode(response.body);
 
+      if (data['success'] == true) {
+        dynamic rawList = data['data'];
 
-// ============ EXPORT DATA ============
+        if (rawList is Map && rawList.containsKey('data')) {
+          rawList = rawList['data'];
+        }
 
+        if (rawList is List) {
+          try {
+            return rawList.map((json) => Transaction.fromJson(json)).toList();
+          } catch (e) {
+            print('Parsing Error: $e');
 
-/// Export data ke PDF
+            return [];
+          }
+        }
+      }
 
-static Future<String?> exportPdf({
+      return [];
+    } catch (e) {
+      print('Get transactions error: $e');
 
-required DateTime startDate,
+      return [];
+    }
+  }
 
-required DateTime endDate,
+  /// Mendapatkan detail transaksi berdasarkan ID
 
-}) async {
+  static Future<Transaction?> getTransactionById(int id) async {
+    final token = await getToken();
 
-final token = await getToken();
+    if (token == null) return null;
 
-if (token == null) return null;
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/transactions/$id'),
 
+        headers: {
+          'Content-Type': 'application/json',
 
-try {
+          'Authorization': 'Bearer $token',
+        },
+      );
 
-final response = await http.get(
+      final data = jsonDecode(response.body);
 
-Uri.parse('$baseUrl/reports/export/pdf?start_date=${DateFormat('yyyy-MM-dd').format(startDate)}&end_date=${DateFormat('yyyy-MM-dd').format(endDate)}'),
+      if (data['success'] == true) {
+        return Transaction.fromJson(data['data']);
+      }
 
-headers: {
+      return null;
+    } catch (e) {
+      print('Get transaction by id error: $e');
 
-'Authorization': 'Bearer $token',
+      return null;
+    }
+  }
 
-'Accept': 'application/pdf',
+  /// Menambah transaksi baru (dengan AI auto-category)
 
-},
+  static Future<Map<String, dynamic>> addTransaction({
+    required String title,
 
-);
+    required double amount,
 
+    required String type, // 'income' atau 'expense'
 
-if (response.statusCode == 200) {
+    required DateTime date,
 
-// Simpan file ke storage
+    String? category,
 
-final dir = await getApplicationDocumentsDirectory();
+    String? note,
+  }) async {
+    final token = await getToken();
 
-final fileName = 'monivora_report_${DateFormat('yyyyMMdd').format(startDate)}_to_${DateFormat('yyyyMMdd').format(endDate)}.pdf';
+    if (token == null)
+      return {'success': false, 'message': 'Token tidak ditemukan'};
 
-final file = File('${dir.path}/$fileName');
+    final body = {
+      'title': title,
 
-await file.writeAsBytes(response.bodyBytes);
+      'amount': amount,
 
-return file.path;
+      'type': type,
 
-}
+      // send date as YYYY-MM-DD to match Laravel expectations
+      'date': date.toIso8601String().split('T')[0],
 
+      if (category != null) 'category': category,
 
-return null;
+      if (note != null) 'note': note,
+    };
 
-} catch (e) {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/transactions'),
 
-print('Export PDF error: $e');
+        headers: {
+          'Content-Type': 'application/json',
 
-return null;
+          'Accept': 'application/json',
 
-}
+          'Authorization': 'Bearer $token',
+        },
 
-}
+        body: jsonEncode(body),
+      );
 
+      // Debug output to inspect Laravel validation / error pages
 
-/// Export data ke Excel
+      print('Status: ${response.statusCode}');
 
-static Future<String?> exportExcel({
+      print('Body: ${response.body}');
 
-required DateTime startDate,
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
+  }
 
-required DateTime endDate,
+  /// Update transaksi
 
-}) async {
+  static Future<Map<String, dynamic>> updateTransaction({
+    required int id,
 
-final token = await getToken();
+    String? title,
 
-if (token == null) return null;
+    double? amount,
 
+    String? type,
 
-try {
+    String? category,
 
-final response = await http.get(
+    DateTime? date,
 
-Uri.parse('$baseUrl/reports/export/excel?start_date=${DateFormat('yyyy-MM-dd').format(startDate)}&end_date=${DateFormat('yyyy-MM-dd').format(endDate)}'),
+    String? note,
+  }) async {
+    final token = await getToken();
 
-headers: {
+    if (token == null)
+      return {'success': false, 'message': 'Token tidak ditemukan'};
 
-'Authorization': 'Bearer $token',
+    final body = <String, dynamic>{};
 
-'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    if (title != null) body['title'] = title;
 
-},
+    if (amount != null) body['amount'] = amount;
 
-);
+    if (type != null) body['type'] = type;
 
+    if (category != null) body['category'] = category;
 
-if (response.statusCode == 200) {
+    if (date != null) body['date'] = DateFormat('yyyy-MM-dd').format(date);
 
-// Simpan file ke storage
+    if (note != null) body['note'] = note;
 
-final dir = await getApplicationDocumentsDirectory();
+    try {
+      final response = await http.put(
+        Uri.parse('$baseUrl/transactions/$id'),
 
-final fileName = 'monivora_report_${DateFormat('yyyyMMdd').format(startDate)}_to_${DateFormat('yyyyMMdd').format(endDate)}.xlsx';
+        headers: {
+          'Content-Type': 'application/json',
 
-final file = File('${dir.path}/$fileName');
+          'Authorization': 'Bearer $token',
+        },
 
-await file.writeAsBytes(response.bodyBytes);
+        body: jsonEncode(body),
+      );
 
-return file.path;
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
+  }
 
-}
+  /// Hapus transaksi
 
+  static Future<Map<String, dynamic>> deleteTransaction(int id) async {
+    final token = await getToken();
 
-return null;
+    if (token == null)
+      return {'success': false, 'message': 'Token tidak ditemukan'};
 
-} catch (e) {
+    try {
+      final response = await http.delete(
+        Uri.parse('$baseUrl/transactions/$id'),
 
-print('Export Excel error: $e');
+        headers: {
+          'Content-Type': 'application/json',
 
-return null;
+          'Authorization': 'Bearer $token',
+        },
+      );
 
-}
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
+  }
 
-}
+  /// Hapus semua transaksi user
 
+  static Future<Map<String, dynamic>> deleteAllTransactions() async {
+    final token = await getToken();
 
-/// Export data ke CSV
+    if (token == null)
+      return {'success': false, 'message': 'Token tidak ditemukan'};
 
-static Future<String?> exportCsv({
+    try {
+      final response = await http.delete(
+        Uri.parse('$baseUrl/transactions/all'),
 
-required DateTime startDate,
+        headers: {
+          'Content-Type': 'application/json',
 
-required DateTime endDate,
+          'Authorization': 'Bearer $token',
+        },
+      );
 
-}) async {
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
+  }
 
-final token = await getToken();
+  // ============ BUDGET / TARGET ============
 
-if (token == null) return null;
+  /// Mendapatkan target harian (daily budget)
+  // Di dalam file api_service.dart
 
+  // Di api_service.dart
 
-try {
+  // ============ BUDGET / TARGET ============
 
-final response = await http.get(
+  /// Mendapatkan status budget harian (target)
+  static Future<Map<String, dynamic>> getBudgetStatus() async {
+    try {
+      final token = await getToken();
+      print('getBudgetStatus - Token: $token');
 
-Uri.parse('$baseUrl/reports/export/csv?start_date=${DateFormat('yyyy-MM-dd').format(startDate)}&end_date=${DateFormat('yyyy-MM-dd').format(endDate)}'),
+      if (token == null) {
+        print('getBudgetStatus - Token null');
+        return {'success': false, 'message': 'Token tidak ditemukan'};
+      }
 
-headers: {
+      // HAPUS '/api' dari URL karena baseUrl sudah mengandung /api
+      final url = '$baseUrl/budget/status';
+      print('getBudgetStatus - URL: $url');
 
-'Authorization': 'Bearer $token',
+      final response = await http.get(
+        Uri.parse(url),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+      );
 
-'Accept': 'text/csv',
+      print('getBudgetStatus - Status Code: ${response.statusCode}');
+      print('getBudgetStatus - Response Body: ${response.body}');
 
-},
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        print('getBudgetStatus - Success: $data');
+        return data;
+      } else {
+        print('getBudgetStatus - Error: ${response.statusCode}');
+        return {
+          'success': false,
+          'message':
+              'Gagal mengambil data budget status (${response.statusCode})',
+          'body': response.body,
+        };
+      }
+    } catch (e) {
+      print('getBudgetStatus - Exception: $e');
+      return {'success': false, 'message': 'Error: $e'};
+    }
+  }
 
-);
+  /// Menyimpan target harian (daily budget)
+  static Future<Map<String, dynamic>> setDailyBudget(int amount) async {
+    try {
+      final token = await getToken();
+      print('setDailyBudget - Token: $token');
+      print('setDailyBudget - Amount: $amount');
 
+      if (token == null) {
+        print('setDailyBudget - Token null');
+        return {'success': false, 'message': 'Token tidak ditemukan'};
+      }
 
-if (response.statusCode == 200) {
+      // HAPUS '/api' dari URL karena baseUrl sudah mengandung /api
+      final url = '$baseUrl/budget';
+      print('setDailyBudget - URL: $url');
 
-// Simpan file ke storage
+      final body = jsonEncode({'daily_budget': amount});
+      print('setDailyBudget - Body: $body');
 
-final dir = await getApplicationDocumentsDirectory();
+      final response = await http.post(
+        Uri.parse(url),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: body,
+      );
 
-final fileName = 'monivora_report_${DateFormat('yyyyMMdd').format(startDate)}_to_${DateFormat('yyyyMMdd').format(endDate)}.csv';
+      print('setDailyBudget - Status Code: ${response.statusCode}');
+      print('setDailyBudget - Response Body: ${response.body}');
 
-final file = File('${dir.path}/$fileName');
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        print('setDailyBudget - Success: $data');
+        return data;
+      } else {
+        print('setDailyBudget - Error: ${response.statusCode}');
+        return {
+          'success': false,
+          'message': 'Gagal menyimpan budget (${response.statusCode})',
+          'body': response.body,
+        };
+      }
+    } catch (e) {
+      print('setDailyBudget - Exception: $e');
+      return {'success': false, 'message': 'Error: $e'};
+    }
+  }
 
-await file.writeAsString(response.body);
+  // ============ AI DETECTION ============
 
-return file.path;
+  /// Mendeteksi kategori dari judul transaksi (AI)
 
-}
+  static Future<Map<String, dynamic>> detectCategory(
+    String title,
+    String type,
+  ) async {
+    final token = await getToken();
 
+    if (token == null)
+      return {'success': false, 'message': 'Token tidak ditemukan'};
 
-return null;
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/ai/detect'),
 
-} catch (e) {
+        headers: {
+          'Content-Type': 'application/json',
 
-print('Export CSV error: $e');
+          'Authorization': 'Bearer $token',
+        },
 
-return null;
+        body: jsonEncode({'title': title, 'type': type}),
+      );
 
-}
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
+  }
 
-}
+  // ============ EXPORT DATA ============
 
+  /// Export data ke PDF
+
+  static Future<String?> exportPdf({
+    required DateTime startDate,
+
+    required DateTime endDate,
+  }) async {
+    final token = await getToken();
+
+    if (token == null) return null;
+
+    try {
+      final response = await http.get(
+        Uri.parse(
+          '$baseUrl/reports/export/pdf?start_date=${DateFormat('yyyy-MM-dd').format(startDate)}&end_date=${DateFormat('yyyy-MM-dd').format(endDate)}',
+        ),
+
+        headers: {
+          'Authorization': 'Bearer $token',
+
+          'Accept': 'application/pdf',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        // Simpan file ke storage
+
+        final dir = await getApplicationDocumentsDirectory();
+
+        final fileName =
+            'monivora_report_${DateFormat('yyyyMMdd').format(startDate)}_to_${DateFormat('yyyyMMdd').format(endDate)}.pdf';
+
+        final file = File('${dir.path}/$fileName');
+
+        await file.writeAsBytes(response.bodyBytes);
+
+        return file.path;
+      }
+
+      return null;
+    } catch (e) {
+      print('Export PDF error: $e');
+
+      return null;
+    }
+  }
+
+  /// Export data ke Excel
+
+  static Future<String?> exportExcel({
+    required DateTime startDate,
+
+    required DateTime endDate,
+  }) async {
+    final token = await getToken();
+
+    if (token == null) return null;
+
+    try {
+      final response = await http.get(
+        Uri.parse(
+          '$baseUrl/reports/export/excel?start_date=${DateFormat('yyyy-MM-dd').format(startDate)}&end_date=${DateFormat('yyyy-MM-dd').format(endDate)}',
+        ),
+
+        headers: {
+          'Authorization': 'Bearer $token',
+
+          'Accept':
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        // Simpan file ke storage
+
+        final dir = await getApplicationDocumentsDirectory();
+
+        final fileName =
+            'monivora_report_${DateFormat('yyyyMMdd').format(startDate)}_to_${DateFormat('yyyyMMdd').format(endDate)}.xlsx';
+
+        final file = File('${dir.path}/$fileName');
+
+        await file.writeAsBytes(response.bodyBytes);
+
+        return file.path;
+      }
+
+      return null;
+    } catch (e) {
+      print('Export Excel error: $e');
+
+      return null;
+    }
+  }
+
+  /// Export data ke CSV
+
+  static Future<String?> exportCsv({
+    required DateTime startDate,
+
+    required DateTime endDate,
+  }) async {
+    final token = await getToken();
+
+    if (token == null) return null;
+
+    try {
+      final response = await http.get(
+        Uri.parse(
+          '$baseUrl/reports/export/csv?start_date=${DateFormat('yyyy-MM-dd').format(startDate)}&end_date=${DateFormat('yyyy-MM-dd').format(endDate)}',
+        ),
+
+        headers: {'Authorization': 'Bearer $token', 'Accept': 'text/csv'},
+      );
+
+      if (response.statusCode == 200) {
+        // Simpan file ke storage
+
+        final dir = await getApplicationDocumentsDirectory();
+
+        final fileName =
+            'monivora_report_${DateFormat('yyyyMMdd').format(startDate)}_to_${DateFormat('yyyyMMdd').format(endDate)}.csv';
+
+        final file = File('${dir.path}/$fileName');
+
+        await file.writeAsString(response.body);
+
+        return file.path;
+      }
+
+      return null;
+    } catch (e) {
+      print('Export CSV error: $e');
+
+      return null;
+    }
+  }
+
+  // ============ NOTIFICATIONS ============
+
+  static Future<Map<String, dynamic>> getNotifications() async {
+    final token = await getToken();
+    if (token == null) {
+      return {'success': false, 'message': 'Token tidak ditemukan'};
+    }
+
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/notifications'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> markNotificationRead({
+    int? notificationId,
+  }) async {
+    final token = await getToken();
+    if (token == null) {
+      return {'success': false, 'message': 'Token tidak ditemukan'};
+    }
+
+    try {
+      final body = notificationId != null
+          ? {'notification_id': notificationId}
+          : {};
+
+      final response = await http.post(
+        Uri.parse('$baseUrl/notifications/mark-read'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode(body),
+      );
+
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> deleteNotification(int id) async {
+    final token = await getToken();
+    if (token == null) {
+      return {'success': false, 'message': 'Token tidak ditemukan'};
+    }
+
+    try {
+      final response = await http.delete(
+        Uri.parse('$baseUrl/notifications/$id'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> deleteAllNotifications() async {
+    final token = await getToken();
+    if (token == null) {
+      return {'success': false, 'message': 'Token tidak ditemukan'};
+    }
+
+    try {
+      final response = await http.delete(
+        Uri.parse('$baseUrl/notifications'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'success': false, 'message': 'Error: ${e.toString()}'};
+    }
+  }
 }

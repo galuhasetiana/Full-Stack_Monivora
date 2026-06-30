@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../services/api_service.dart';  // ← IMPOR API SERVICE
+import '../services/api_service.dart';
 import 'dart:async'; 
 import 'package:intl/intl.dart';
 
@@ -36,6 +36,30 @@ class _TargetHarianPageState extends State<TargetHarianPage> {
     fetchTargetData();
   }
 
+  // 🔥 Helper function untuk konversi ke double dengan aman
+  double? _parseDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) {
+      final cleaned = value.replaceAll(',', '').trim();
+      return double.tryParse(cleaned);
+    }
+    return null;
+  }
+
+  // 🔥 Helper function untuk konversi ke int dengan aman
+  int? _parseInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    if (value is String) {
+      final cleaned = value.replaceAll(',', '').trim();
+      return int.tryParse(cleaned);
+    }
+    return null;
+  }
+
   // 🔥 AMBIL DATA TARGET DARI BACKEND
   Future<void> fetchTargetData() async {
     setState(() {
@@ -44,36 +68,57 @@ class _TargetHarianPageState extends State<TargetHarianPage> {
     
     try {
       final token = await ApiService.getToken();
+      print('Token tersedia: ${token != null}');
+      
       if (token == null) {
         _showError('Silakan login kembali');
+        setState(() {
+          isLoading = false;
+        });
         return;
       }
       
-      // Panggil API get budget (target harian)
-      final response = await ApiService.getDailyBudget();
+      final response = await ApiService.getBudgetStatus();
+      
+      print('Response status: $response');
       
       if (response['success'] == true) {
-        final data = response['data'];
-        currentTarget = data['amount']?.toDouble() ?? 0;
-        todayExpense = data['today_expense']?.toDouble() ?? 0;
-        todayRemaining = currentTarget - todayExpense;
-        
-        if (currentTarget > 0) {
-          todayPercentage = ((todayExpense / currentTarget) * 100).toInt();
-          if (todayPercentage > 100) todayPercentage = 100;
+        if (response['has_budget'] == true && response['data'] != null) {
+          final data = response['data'];
+          
+          currentTarget = _parseDouble(data['daily_budget']) ?? 0;
+          todayExpense = _parseDouble(data['today_expense']) ?? 0;
+          todayRemaining = _parseDouble(data['remaining']) ?? 0;
+          todayPercentage = _parseInt(data['percentage']) ?? 0;
+          
+          if (currentTarget > 0) {
+            targetCtrl.text = currentTarget.toInt().toString();
+          } else {
+            targetCtrl.text = "";
+          }
+          
+          print('Target saat ini: $currentTarget');
+          print('Pengeluaran hari ini: $todayExpense');
+          print('Sisa: $todayRemaining');
+          print('Persentase: $todayPercentage');
+        } else {
+          currentTarget = 0;
+          todayExpense = 0;
+          todayRemaining = 0;
+          todayPercentage = 0;
+          targetCtrl.text = "";
+          print('Belum ada target');
         }
-        
-        // Set text field dengan nilai target saat ini
-        targetCtrl.text = currentTarget.toInt().toString();
       } else {
-        // Jika belum ada target, set default 0
-        targetCtrl.text = "0";
+        currentTarget = 0;
+        targetCtrl.text = "";
+        _showError(response['message'] ?? 'Gagal memuat data target');
       }
       
     } catch (e) {
       print('Error fetching target: $e');
-      _showError('Gagal memuat data target');
-      targetCtrl.text = "0";
+      _showError('Gagal memuat data target: ${e.toString()}');
+      targetCtrl.text = "";
     } finally {
       if (mounted) {
         setState(() {
@@ -85,14 +130,19 @@ class _TargetHarianPageState extends State<TargetHarianPage> {
 
   // 🔥 SIMPAN TARGET KE BACKEND
   Future<void> simpanTarget() async {
-    // Validasi input
     final inputText = targetCtrl.text.trim();
     if (inputText.isEmpty) {
       _showError('Masukkan nominal target harian');
       return;
     }
     
-    final amount = double.tryParse(inputText.replaceAll(RegExp(r'[^0-9]'), ''));
+    final cleanNumber = inputText.replaceAll(RegExp(r'[^0-9]'), '');
+    if (cleanNumber.isEmpty) {
+      _showError('Masukkan nominal yang valid');
+      return;
+    }
+    
+    final amount = double.tryParse(cleanNumber);
     if (amount == null || amount <= 0) {
       _showError('Nominal target harus lebih dari 0');
       return;
@@ -104,32 +154,29 @@ class _TargetHarianPageState extends State<TargetHarianPage> {
     
     try {
       final token = await ApiService.getToken();
+      
       if (token == null) {
         _showError('Silakan login kembali');
+        setState(() {
+          isSaving = false;
+        });
         return;
       }
       
-      // Panggil API save budget
       final response = await ApiService.setDailyBudget(amount.toInt());
       
+      print('Save response: $response');
+      
       if (response['success'] == true) {
-        // Update data lokal
-        currentTarget = amount;
-        todayRemaining = currentTarget - todayExpense;
-        if (currentTarget > 0) {
-          todayPercentage = ((todayExpense / currentTarget) * 100).toInt();
-          if (todayPercentage > 100) todayPercentage = 100;
-        }
-        
+        await fetchTargetData();
         _showSuccess('Target harian berhasil diupdate!');
-        
-        // Kembali ke halaman sebelumnya dengan flag refresh
         Navigator.pop(context, true);
       } else {
         _showError(response['message'] ?? 'Gagal menyimpan target');
       }
       
     } catch (e) {
+      print('Error saving target: $e');
       _showError('Error: ${e.toString()}');
     } finally {
       if (mounted) {
@@ -174,7 +221,7 @@ class _TargetHarianPageState extends State<TargetHarianPage> {
     }
   }
 
-  // 🔥 FORMAT ANGKA SAAT DIKETIK (otomatis jadi Rupiah)
+  // 🔥 FORMAT ANGKA SAAT DIKETIK
   void _onAmountChanged(String value) {
     final cleaned = value.replaceAll(RegExp(r'[^0-9]'), '');
     if (cleaned.isEmpty) {
@@ -224,61 +271,6 @@ class _TargetHarianPageState extends State<TargetHarianPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Info pengeluaran hari ini
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: warnaEmas.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: warnaEmas.withOpacity(0.3)),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.today, color: warnaEmas, size: 24),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                "Pengeluaran Hari Ini",
-                                style: TextStyle(color: Colors.white70, fontSize: 12),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                formatRupiah(todayExpense),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (currentTarget > 0)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: warnaEmas,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              "$todayPercentage%",
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  
-                  const SizedBox(height: 30),
-                  
-                  // Progress bar (visual)
                   if (currentTarget > 0)
                     Container(
                       margin: const EdgeInsets.only(bottom: 24),
@@ -321,7 +313,6 @@ class _TargetHarianPageState extends State<TargetHarianPage> {
                       ),
                     ),
                   
-                  // Kotak input target
                   Container(
                     decoration: BoxDecoration(
                       color: warnaKartu,
@@ -329,7 +320,6 @@ class _TargetHarianPageState extends State<TargetHarianPage> {
                     ),
                     child: Column(
                       children: [
-                        // Header warna emas
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
@@ -347,7 +337,6 @@ class _TargetHarianPageState extends State<TargetHarianPage> {
                           ),
                         ),
                         
-                        // TextField input
                         Padding(
                           padding: const EdgeInsets.all(16.0),
                           child: TextField(
@@ -379,13 +368,87 @@ class _TargetHarianPageState extends State<TargetHarianPage> {
                             ),
                           ),
                         ),
+                        
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16.0, left: 16, right: 16),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: warnaBg.withOpacity(0.3),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: warnaEmas.withOpacity(0.3),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.flag,
+                                  color: warnaEmas,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: RichText(
+                                    text: TextSpan(
+                                      children: [
+                                        const TextSpan(
+                                          text: "Target Saat Ini: ",
+                                          style: TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: currentTarget > 0 
+                                              ? formatRupiah(currentTarget) 
+                                              : "Belum diatur",
+                                          style: TextStyle(
+                                            color: currentTarget > 0 ? warnaEmas : Colors.white38,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (currentTarget > 0)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: todayPercentage <= 70 
+                                          ? Colors.green.withOpacity(0.2) 
+                                          : Colors.red.withOpacity(0.2),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: todayPercentage <= 70 
+                                            ? Colors.green.withOpacity(0.5) 
+                                            : Colors.red.withOpacity(0.5),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      todayPercentage <= 70 ? "Aman" : "Perhatian",
+                                      style: TextStyle(
+                                        color: todayPercentage <= 70 
+                                            ? Colors.green 
+                                            : Colors.red,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
                   
                   const SizedBox(height: 40),
 
-                  // Tombol Simpan
                   Center(
                     child: SizedBox(
                       width: 160,
@@ -421,7 +484,6 @@ class _TargetHarianPageState extends State<TargetHarianPage> {
                   
                   const SizedBox(height: 24),
                   
-                  // Informasi tambahan
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
